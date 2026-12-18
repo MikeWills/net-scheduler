@@ -1,18 +1,25 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NcsScheduler.Data;
 using NcsScheduler.Models.Domain;
 using NcsScheduler.Models.ViewModels;
+using NcsScheduler.Services;
 
 namespace NcsScheduler.Controllers;
 
 public class ControllersController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly ICallsignLookupService _lookup;
 
-    public ControllersController(ApplicationDbContext db) => _db = db;
+    public ControllersController(ApplicationDbContext db, ICallsignLookupService lookup)
+    {
+        _db = db;
+        _lookup = lookup;
+    }
 
     [Authorize(Roles = "SuperAdmin,BandCoordinator")]
     public async Task<IActionResult> Index()
@@ -22,6 +29,18 @@ public class ControllersController : Controller
             .ThenBy(nc => nc.Callsign)
             .ToListAsync();
         return View(controllers);
+    }
+
+    /// <summary>Returns name and email for a callsign from QRZ, for filling in the controller form.</summary>
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpGet]
+    public async Task<IActionResult> Lookup(string? callsign, CancellationToken cancellationToken)
+    {
+        var cs = (callsign ?? "").Trim().ToUpperInvariant();
+        if (!Regex.IsMatch(cs, "^[A-Z0-9/]{3,15}$"))
+            return Json(new CallsignLookupResult(false, Message: "Enter a valid callsign."));
+
+        return Json(await _lookup.LookupAsync(cs, cancellationToken));
     }
 
     [Authorize(Policy = "SuperAdminOnly")]
