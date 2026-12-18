@@ -165,6 +165,8 @@ Sensitive and environment-specific config is set via environment variables in th
 App__BaseUrl=https://ncs.example.com
 Email__Username=your-smtp-username
 Email__Password=your-smtp-password
+Qrz__Username=your-qrz-username
+Qrz__Password=your-qrz-password
 ConnectionStrings__DefaultConnection=Data Source=/opt/ncsscheduler/ncsscheduler.db
 ASPNETCORE_ENVIRONMENT=Production
 ```
@@ -203,6 +205,8 @@ Environment=App__BaseUrl=https://ncs.example.com
 Environment="ConnectionStrings__DefaultConnection=Data Source=/opt/ncsscheduler/ncsscheduler.db"
 Environment=Email__Username=your-smtp-username
 Environment=Email__Password=your-smtp-password
+Environment=Qrz__Username=your-qrz-username
+Environment=Qrz__Password=your-qrz-password
 
 [Install]
 WantedBy=multi-user.target

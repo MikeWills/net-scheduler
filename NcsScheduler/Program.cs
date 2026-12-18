@@ -50,6 +50,11 @@ builder.Services.AddScoped<IScheduleService, ScheduleService>();
 builder.Services.AddScoped<IHolidayService, HolidayService>();
 builder.Services.AddHostedService<SessionGeneratorService>();
 
+// QRZ callsign lookup. Credentials go in user-secrets (dev) or Qrz__Username / Qrz__Password (prod).
+builder.Services.Configure<QrzSettings>(builder.Configuration.GetSection("Qrz"));
+builder.Services.AddHttpClient(QrzLookupService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<ICallsignLookupService, QrzLookupService>();
+
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
