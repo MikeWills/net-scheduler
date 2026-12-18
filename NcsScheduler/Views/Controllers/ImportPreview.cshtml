@@ -1,15 +1,25 @@
 @model NcsScheduler.Models.ViewModels.ImportPreviewViewModel
-@{ ViewData["Title"] = "Import Preview"; }
+@{
+    ViewData["Title"] = "Import Preview";
+    var errors = Model.Errors.ToList();
+    var updates = Model.Updates.ToList();
+    var adds = Model.Adds.ToList();
+    // Only rows that change something are posted back; ConfirmImport re-plans them against the database.
+    var toPost = updates.Concat(adds).Select(p => p.Row).ToList();
+}
 
 <div class="mt-3">
     <h2>Import Preview</h2>
-    <p class="text-muted">Review the rows below before confirming the import.</p>
+    <p class="text-muted">
+        Review the rows below before confirming the import. A row matching an existing controller by
+        callsign or member number updates that controller; blank email or phone cells keep what's stored.
+    </p>
 
-    @if (Model.InvalidRows.Count > 0)
+    @if (errors.Count > 0)
     {
         <h5 class="text-danger mt-4">
-            <span class="badge bg-danger">@Model.InvalidRows.Count</span>
-            Row@(Model.InvalidRows.Count == 1 ? "" : "s") with errors — will not be imported
+            <span class="badge bg-danger">@errors.Count</span>
+            Row@(errors.Count == 1 ? "" : "s") with errors — will not be imported
         </h5>
         <table class="table table-sm table-bordered mb-4">
             <thead class="table-danger">
@@ -23,70 +33,123 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var invalid in Model.InvalidRows)
+                @foreach (var p in errors)
                 {
                     <tr class="table-danger">
-                        <td class="font-monospace">@invalid.Row.Callsign</td>
-                        <td>@invalid.Row.Name</td>
-                        <td>@invalid.Row.Email</td>
-                        <td>@invalid.Row.Phone</td>
-                        <td>@invalid.Row.MemberNumber</td>
-                        <td class="text-danger fw-semibold">@invalid.Error</td>
+                        <td class="font-monospace">@p.Row.Callsign</td>
+                        <td>@p.Row.Name</td>
+                        <td>@p.Row.Email</td>
+                        <td>@p.Row.Phone</td>
+                        <td>@p.Row.MemberNumber</td>
+                        <td class="text-danger fw-semibold">@p.Error</td>
                     </tr>
                 }
             </tbody>
         </table>
     }
 
-    @if (Model.ValidRows.Count > 0)
+    @if (updates.Count > 0)
+    {
+        <h5 class="text-warning mt-4">
+            <span class="badge bg-warning text-dark">@updates.Count</span>
+            Existing controller@(updates.Count == 1 ? "" : "s") to update
+        </h5>
+        <table class="table table-sm table-bordered mb-4">
+            <thead class="table-warning">
+                <tr>
+                    <th>Controller</th>
+                    <th>Changes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in updates)
+                {
+                    <tr>
+                        <td class="font-monospace fw-bold">@p.ExistingCallsign</td>
+                        <td>
+                            @foreach (var change in p.Changes)
+                            {
+                                <div>@change</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (adds.Count > 0)
     {
         <h5 class="text-success mt-4">
-            <span class="badge bg-success">@Model.ValidRows.Count</span>
-            Row@(Model.ValidRows.Count == 1 ? "" : "s") ready to import
+            <span class="badge bg-success">@adds.Count</span>
+            New controller@(adds.Count == 1 ? "" : "s") to add
         </h5>
+        <table class="table table-sm table-bordered mb-4">
+            <thead class="table-success">
+                <tr>
+                    <th>Callsign</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Member #</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in adds)
+                {
+                    <tr>
+                        <td class="font-monospace fw-bold">@p.Row.Callsign</td>
+                        <td>@p.Row.Name</td>
+                        <td>@p.Row.Email</td>
+                        <td>@p.Row.Phone</td>
+                        <td>@p.Row.MemberNumber</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (Model.UnchangedCount > 0)
+    {
+        <p class="text-muted">
+            @Model.UnchangedCount row@(Model.UnchangedCount == 1 ? "" : "s") already match@(Model.UnchangedCount == 1 ? "es" : "")
+            what's stored — nothing to change.
+        </p>
+    }
+
+    @if (toPost.Count > 0)
+    {
         <form asp-action="ConfirmImport" method="post">
             @Html.AntiForgeryToken()
-            @for (int i = 0; i < Model.ValidRows.Count; i++)
+            @for (int i = 0; i < toPost.Count; i++)
             {
-                var row = Model.ValidRows[i];
+                var row = toPost[i];
                 <input type="hidden" name="rows[@i].Callsign"     value="@row.Callsign" />
                 <input type="hidden" name="rows[@i].Name"         value="@row.Name" />
                 <input type="hidden" name="rows[@i].Email"        value="@row.Email" />
                 <input type="hidden" name="rows[@i].Phone"        value="@row.Phone" />
                 <input type="hidden" name="rows[@i].MemberNumber" value="@row.MemberNumber" />
             }
-            <table class="table table-sm table-bordered mb-3">
-                <thead class="table-success">
-                    <tr>
-                        <th>Callsign</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Member #</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in Model.ValidRows)
-                    {
-                        <tr>
-                            <td class="font-monospace fw-bold">@row.Callsign</td>
-                            <td>@row.Name</td>
-                            <td>@row.Email</td>
-                            <td>@row.Phone</td>
-                            <td>@row.MemberNumber</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
             <button type="submit" class="btn btn-success">
-                Import @Model.ValidRows.Count Controller@(Model.ValidRows.Count == 1 ? "" : "s")
+                @if (adds.Count > 0 && updates.Count > 0)
+                {
+                    @:Add @adds.Count and update @updates.Count
+                }
+                else if (adds.Count > 0)
+                {
+                    @:Add @adds.Count Controller@(adds.Count == 1 ? "" : "s")
+                }
+                else
+                {
+                    @:Update @updates.Count Controller@(updates.Count == 1 ? "" : "s")
+                }
             </button>
             <a asp-action="Import" class="btn btn-outline-secondary ms-2">Upload a Different File</a>
         </form>
     }
     else
     {
-        <div class="alert alert-warning mt-3">No valid rows to import.</div>
+        <div class="alert alert-warning mt-3">Nothing to add or update.</div>
         <a asp-action="Import" class="btn btn-outline-secondary">Upload a Different File</a>
     }
 </div>

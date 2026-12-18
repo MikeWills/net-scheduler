@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NcsScheduler.Data;
+using NcsScheduler.Helpers;
 using NcsScheduler.Models.Domain;
 using NcsScheduler.Models.ViewModels;
 using NcsScheduler.Services;
@@ -170,13 +171,7 @@ public class ControllersController : Controller
             return View();
         }
 
-        var existingCallsigns = (await _db.NetControllers
-            .Select(nc => nc.Callsign)
-            .ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var vm = new ImportPreviewViewModel();
-        var seenCallsigns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rows = new List<ImportRowViewModel>();
 
         // Skip header row
         foreach (var rawLine in lines.Skip(1))
@@ -185,31 +180,26 @@ public class ControllersController : Controller
             if (string.IsNullOrWhiteSpace(line)) continue;
 
             var cols = SplitCsvLine(line);
-            var row = new ImportRowViewModel
+            rows.Add(new ImportRowViewModel
             {
-                Callsign    = cols.Length > 0 ? cols[0].Trim().ToUpper() : "",
-                Name        = cols.Length > 1 ? cols[1].Trim() : "",
-                Email       = cols.Length > 2 ? NullIfEmpty(cols[2]) : null,
-                Phone       = cols.Length > 3 ? NullIfEmpty(cols[3]) : null,
+                Callsign     = cols.Length > 0 ? cols[0].Trim().ToUpper() : "",
+                Name         = cols.Length > 1 ? cols[1].Trim() : "",
+                Email        = cols.Length > 2 ? NullIfEmpty(cols[2]) : null,
+                Phone        = cols.Length > 3 ? NullIfEmpty(cols[3]) : null,
                 MemberNumber = cols.Length > 4 ? NullIfEmpty(cols[4]) : null,
-            };
-
-            var error = ValidateRow(row, existingCallsigns, seenCallsigns);
-            if (error is not null)
-                vm.InvalidRows.Add(new InvalidImportRow { Row = row, Error = error });
-            else
-            {
-                seenCallsigns.Add(row.Callsign);
-                vm.ValidRows.Add(row);
-            }
+            });
         }
 
-        if (vm.ValidRows.Count == 0 && vm.InvalidRows.Count == 0)
+        if (rows.Count == 0)
         {
             ModelState.AddModelError("", "No data rows found in the file.");
             return View();
         }
 
+        var vm = new ImportPreviewViewModel
+        {
+            Plan = ControllerImportPlanner.Plan(rows, await LoadExistingForImportAsync()),
+        };
         return View("ImportPreview", vm);
     }
 
@@ -224,52 +214,48 @@ public class ControllersController : Controller
             return RedirectToAction("Import");
         }
 
-        var existingCallsigns = (await _db.NetControllers
-            .Select(nc => nc.Callsign)
-            .ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Re-plan against the database as it is now; the preview may be stale.
+        var plan = ControllerImportPlanner.Plan(rows, await LoadExistingForImportAsync());
+        var updateIds = plan.Where(p => p.Action == ImportAction.Update).Select(p => p.ExistingId!.Value).ToList();
+        var tracked = await _db.NetControllers.Where(nc => updateIds.Contains(nc.Id)).ToDictionaryAsync(nc => nc.Id);
 
-        int imported = 0;
-        foreach (var row in rows)
+        int added = 0, updated = 0;
+        foreach (var p in plan)
         {
-            if (string.IsNullOrWhiteSpace(row.Callsign) || existingCallsigns.Contains(row.Callsign))
-                continue;
-
-            _db.NetControllers.Add(new NetController
+            switch (p.Action)
             {
-                Callsign     = row.Callsign.ToUpper(),
-                Name         = row.Name,
-                Email        = row.Email,
-                Phone        = row.Phone,
-                MemberNumber = row.MemberNumber,
-                IsActive     = true
-            });
-            existingCallsigns.Add(row.Callsign);
-            imported++;
+                case ImportAction.Add:
+                    _db.NetControllers.Add(new NetController
+                    {
+                        Callsign     = p.Row.Callsign.ToUpper(),
+                        Name         = p.Row.Name.Trim(),
+                        Email        = p.Row.Email?.Trim(),
+                        Phone        = p.Row.Phone?.Trim(),
+                        MemberNumber = p.Row.MemberNumber?.Trim(),
+                        IsActive     = true
+                    });
+                    added++;
+                    break;
+                case ImportAction.Update when tracked.TryGetValue(p.ExistingId!.Value, out var nc):
+                    ControllerImportPlanner.Apply(nc, p.Row);
+                    updated++;
+                    break;
+            }
         }
 
         await _db.SaveChangesAsync();
-        TempData["Success"] = $"{imported} controller{(imported == 1 ? "" : "s")} imported successfully.";
+
+        var skipped = plan.Count(p => p.Action == ImportAction.Error);
+        var msg = $"{added} controller{(added == 1 ? "" : "s")} added, {updated} updated.";
+        if (skipped > 0) msg += $" {skipped} row{(skipped == 1 ? "" : "s")} skipped because the data changed since the preview.";
+        TempData["Success"] = msg;
         return RedirectToAction("Index");
     }
 
-    private static string? ValidateRow(ImportRowViewModel row, HashSet<string> existingCallsigns, HashSet<string> seenCallsigns)
-    {
-        if (string.IsNullOrWhiteSpace(row.Callsign))
-            return "Callsign is required.";
-        if (string.IsNullOrWhiteSpace(row.Name))
-            return "Name is required.";
-        if (existingCallsigns.Contains(row.Callsign))
-            return $"Callsign {row.Callsign} already exists in the database.";
-        if (seenCallsigns.Contains(row.Callsign))
-            return $"Callsign {row.Callsign} appears more than once in this file.";
-        if (!string.IsNullOrEmpty(row.Email))
-        {
-            try { _ = new System.Net.Mail.MailAddress(row.Email); }
-            catch { return "Email address is not valid."; }
-        }
-        return null;
-    }
+    private async Task<List<ExistingController>> LoadExistingForImportAsync() =>
+        await _db.NetControllers
+            .Select(nc => new ExistingController(nc.Id, nc.Callsign, nc.MemberNumber, nc.Name, nc.Email, nc.Phone))
+            .ToListAsync();
 
     private static string[] SplitCsvLine(string line)
     {
