@@ -70,6 +70,8 @@ ASPNETCORE_ENVIRONMENT=Production
 
 ASP.NET Core maps `__` (double-underscore) to `:` in config keys, so `App__BaseUrl` becomes `App:BaseUrl` and `Email__Password` becomes `Email:Password`.
 
+> **systemd prefix:** In a systemd unit file every one of these lines must start with `Environment=` (for example `Environment=Qrz__Username=...`). A line without the prefix is silently ignored; the only trace is `Unknown key ... ignoring` in `journalctl -b _PID=1`. A missing QRZ **Lookup** button in production is usually this.
+
 > **systemd quoting:** Values containing spaces (like `Data Source=...`) must have the entire `KEY=VALUE` pair wrapped in outer quotes in the service file:
 > ```ini
 > Environment="ConnectionStrings__DefaultConnection=Data Source=/opt/ncsscheduler/ncsscheduler.db"

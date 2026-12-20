@@ -91,7 +91,7 @@ dotnet watch --project NcsScheduler/NcsScheduler.csproj
 | Step | Where |
 |---|---|
 | 1. Log in as SuperAdmin | Use the credentials from `SeedAdmin` in `appsettings.Development.json` |
-| 2. Add net controllers | Coordinator → Net Controllers → + Add Controller |
+| 2. Add net controllers | Coordinator → Net Controllers → + Add Controller, or **Import** a CSV ([guide](docs/managing-net-controllers.md)) |
 | 3. Send account invitations | Coordinator → Net Controllers → Send Invite (per row) |
 | 4. Set standing assignments | Admin → Standing Assignments |
 | 5. Promote a Band Coordinator | Admin → Manage Users → Grant Coordinator, then Admin → Band Coordinators to assign nets |
@@ -133,6 +133,7 @@ One-time setup (Tailscale OAuth client, deploy user + SSH key on the server, Git
 
 - [Band Coordinator Guide](docs/user-guide-coordinator.md) — managing assignments, the weekly calendar, and iCal feed
 - [Net Controller Guide](docs/user-guide-net-controller.md) — dashboard, unavailability, volunteering, backup requests
+- [Managing Net Controllers](docs/managing-net-controllers.md) — SuperAdmin CSV import rules and QRZ lookup
 
 ---
 

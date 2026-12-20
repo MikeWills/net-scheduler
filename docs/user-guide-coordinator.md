@@ -49,6 +49,7 @@ Use **Assign Sub for Any Date** to create a session on a date that doesn't appea
 **Assignments → Calendar** shows the full week (Sunday–Saturday) in a format designed for copy-pasting into an email or message.
 
 - Changed assignments since the previous week are **highlighted** so you can see at a glance what's different.
+- Holidays are shown as a small badge under the date in that day's column header.
 - Use the week navigation arrows to move forward or backward.
 
 ---
