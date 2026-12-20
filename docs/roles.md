@@ -14,6 +14,8 @@ Roles are managed at **Admin → Manage Users**. A user can hold multiple roles.
 ### SuperAdmin
 - Full user, role, and net management
 - Net controller list — add, edit, activate/deactivate controllers
+- CSV import that adds new controllers and updates existing ones (matched by callsign or member number) — see [Managing Net Controllers](managing-net-controllers.md)
+- QRZ **Lookup** button on the controller form (when QRZ credentials are configured)
 - Send account invitations directly from the Net Controllers list (uses email on file; tokenized 7-day link)
 - Standing assignments — set the default NCS per net per day of week with effective date ranges
 - Band Coordinator promotion/demotion
