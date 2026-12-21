@@ -141,7 +141,9 @@
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="sessionId" value="@item.Session.Id" />
                                     <button type="submit" class="btn btn-sm btn-outline-secondary"
-                                            onclick="return confirm('Remove @item.Sub.Callsign and go back to @(item.Regular?.Callsign ?? "an open slot")?')">
+                                            data-sub="@item.Sub.Callsign"
+                                            data-reg="@(item.Regular?.Callsign ?? "an open slot")"
+                                            onclick="return confirm('Remove ' + this.dataset.sub + ' and go back to ' + this.dataset.reg + '?')">
                                         Reset to @(item.Regular?.Callsign ?? "open")
                                     </button>
                                 </form>
