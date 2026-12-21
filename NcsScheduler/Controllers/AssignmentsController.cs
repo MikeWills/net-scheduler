@@ -163,6 +163,21 @@ public class AssignmentsController : Controller
         ViewBag.ExceptionsHasNextPage = (exceptionsPage + 1) * ExceptionsPageSize < exceptions.Count;
         ViewBag.ExceptionsWindowWeeks = ExceptionsWindowWeeks;
         ViewBag.ForcedOpen = forcedOpen;
+
+        // Upcoming sessions currently covered by a one-time sub, so the BC can reset them
+        ViewBag.ActiveSubs = sessions
+            .Select(s =>
+            {
+                var sub = s.Assignments.FirstOrDefault(a =>
+                    a.AssignmentType == AssignmentType.Substitute &&
+                    a.Status == AssignmentStatus.Confirmed);
+                var eastern = DateConverter.ToEasternDate(s.SessionDate, s.ScheduledTimeUtc);
+                standingMap.TryGetValue((s.NetId, eastern.DayOfWeek), out var reg);
+                return (Session: s, Sub: sub, Regular: reg?.NetController);
+            })
+            .Where(x => x.Sub is not null)
+            .Select(x => new ActiveSubItem(x.Session, x.Sub!.NetController, x.Regular))
+            .ToList();
         return View();
     }
 
@@ -351,6 +366,32 @@ public class AssignmentsController : Controller
             await _emailService.SendAssignmentConfirmationAsync(controller, session);
 
         TempData["Success"] = $"Assigned {controller.Callsign} to {net.Name} on {sessionDate:MMMM d, yyyy}.";
+        return RedirectToAction("Index");
+    }
+
+    // POST: ResetToRegular — cancel a one-time sub so the session reverts to the regular NCS
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetToRegular(int sessionId)
+    {
+        var managedNetIds = await GetManagedNetIdsAsync();
+        var session = await _db.NetSessions
+            .Include(s => s.Net)
+            .Include(s => s.Assignments)
+            .FirstOrDefaultAsync(s => s.Id == sessionId);
+        if (session is null || !managedNetIds.Contains(session.NetId)) return Forbid();
+
+        var cancelled = SubstituteReset.CancelSubstitutes(session.Assignments);
+        if (cancelled == 0)
+        {
+            TempData["Error"] = "That date has no substitute to reset.";
+            return RedirectToAction("Index");
+        }
+
+        await _db.SaveChangesAsync();
+
+        var displayDate = DateConverter.ToEasternDate(session.SessionDate, session.ScheduledTimeUtc);
+        TempData["Success"] = $"{session.Net?.Name} on {displayDate:MMMM d, yyyy} is back to the regular NCS.";
         return RedirectToAction("Index");
     }
 

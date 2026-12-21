@@ -11,6 +11,7 @@
     var standings   = ViewBag.Standings   as List<StandingAssignment> ?? new();
     var exceptions  = ViewBag.Exceptions  as List<AssignmentSlotItem> ?? new();
     var forcedOpen  = ViewBag.ForcedOpen  as List<NetSession>         ?? new();
+    var activeSubs  = ViewBag.ActiveSubs  as List<ActiveSubItem>      ?? new();
 
     var exceptionsPage         = ViewBag.ExceptionsPage         as int? ?? 0;
     var exceptionsPageSize     = ViewBag.ExceptionsPageSize     as int? ?? 10;
@@ -103,6 +104,52 @@
                     </form>
                 </div>
             </div>
+
+            @* ── Section 2a-ii: Upcoming Subs (reset back to regular NCS) ─────── *@
+            @if (activeSubs.Any())
+            {
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-transparent border-bottom">
+                        <h5 class="mb-0">Upcoming Substitutes</h5>
+                        <small class="text-muted">
+                            Dates currently covered by a one-time sub. <strong>Reset</strong> removes the sub and
+                            puts the regular NCS back on that date.
+                        </small>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var item in activeSubs)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <div class="fw-semibold">
+                                        @item.Session.Net?.Name —
+                                        @DateConverter.ToEasternDate(item.Session.SessionDate, item.Session.ScheduledTimeUtc).ToString("ddd, MMM d")
+                                    </div>
+                                    <div class="small text-muted">
+                                        Sub: <span class="slot-callsign">@item.Sub.Callsign</span>
+                                        @if (item.Regular is not null)
+                                        {
+                                            <text> · Regular: <span class="slot-callsign">@item.Regular.Callsign</span></text>
+                                        }
+                                        else
+                                        {
+                                            <text> · No regular NCS (slot will be open)</text>
+                                        }
+                                    </div>
+                                </div>
+                                <form asp-action="ResetToRegular" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="sessionId" value="@item.Session.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                            onclick="return confirm('Remove @item.Sub.Callsign and go back to @(item.Regular?.Callsign ?? "an open slot")?')">
+                                        Reset to @(item.Regular?.Callsign ?? "open")
+                                    </button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
 
             @* ── Section 2b: Mark Date as Open ────────────────────────────────── *@
             <div class="card border-0 shadow-sm">
