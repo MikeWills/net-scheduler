@@ -13,11 +13,18 @@
         }
     </div>
 
+    <div class="mb-3">
+        <input type="search" id="controller-filter" class="form-control"
+               placeholder="Filter by name, callsign, or member #" autocomplete="off"
+               aria-label="Filter controllers by name, callsign, or member number" />
+        <div id="controller-filter-empty" class="text-muted small mt-2" hidden>No controllers match.</div>
+    </div>
+
     @* Mobile: card list (hidden md+) *@
     <div class="d-md-none border rounded">
         @foreach (var nc in Model)
         {
-            <div class="border-bottom px-3 py-3 @(nc.IsActive ? "" : "text-muted")">
+            <div class="border-bottom px-3 py-3 @(nc.IsActive ? "" : "text-muted")" data-filter-row data-search="@($"{nc.Callsign} {nc.MemberNumber} {nc.Name}".ToLowerInvariant())">
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <div class="flex-grow-1" style="min-width:0">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -131,7 +138,7 @@
             <tbody>
                 @foreach (var nc in Model)
                 {
-                    <tr class="@(nc.IsActive ? "" : "table-secondary text-muted")">
+                    <tr class="@(nc.IsActive ? "" : "table-secondary text-muted")" data-filter-row data-search="@($"{nc.Callsign} {nc.MemberNumber} {nc.Name}".ToLowerInvariant())">
                         <td class="fw-bold font-monospace">@nc.Callsign</td>
                         <td>@nc.MemberNumber</td>
                         <td>@nc.Name</td>
@@ -203,3 +210,24 @@
         </table>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('controller-filter');
+            var empty = document.getElementById('controller-filter-empty');
+            var rows = document.querySelectorAll('[data-filter-row]');
+            input.addEventListener('input', function () {
+                var q = input.value.trim().toLowerCase();
+                var visible = 0;
+                rows.forEach(function (r) {
+                    var show = !q || r.dataset.search.indexOf(q) !== -1;
+                    r.hidden = !show;
+                    // table rows and cards are in separate (responsive) containers; count desktop+mobile once
+                    if (show && r.tagName === 'TR') visible++;
+                });
+                empty.hidden = visible > 0;
+            });
+        })();
+    </script>
+}
