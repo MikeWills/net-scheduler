@@ -31,6 +31,15 @@ Hover over any callsign to see that person's standing net assignments and the da
 
 The assigned NCS will receive an email notification if email is configured.
 
+### Resetting a substitute back to the regular NCS
+
+Once a one-time sub is confirmed, that date lists under **Upcoming Substitutes** (below the Exceptions list) on the Assignments page. It shows the sub and the regular NCS.
+
+1. Find the date under **Upcoming Substitutes**.
+2. Click **Reset to** *(regular callsign)* and confirm.
+
+The sub is removed and the regular NCS is back on that date. If the net has no regular NCS for that day, the button reads **Reset to open** and the slot becomes open. Volunteers and backups are not affected.
+
 ### Manually opening a slot
 
 If an assignment needs to be cleared so someone can volunteer:
@@ -67,6 +76,8 @@ Copy that URL and add it as a subscribed calendar in Google Calendar, Apple Cale
 ## Net Controllers List
 
 **Controllers** (read-only for Band Coordinators) shows all active net controllers with their contact info and the nets they are willing to cover. Use this when looking for a substitute.
+
+Type in the **filter box** above the list to narrow it by part of a name, part of a callsign, or a member number. The list updates as you type.
 
 ---
 
